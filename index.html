@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nostalgic</title>
+
+  <!-- Font Awesome 6 Free (全站唯一圖示庫) -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  />
+
+  <!-- Google Fonts：繁體中文 + 復古等寬字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;800&family=VT323&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- Three.js Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D 渲染畫布容器 -->
+  <div id="canvas-container" aria-label="Nostalgic 3D 懷舊空間"></div>
+
+  <!-- 滑鼠懸停 3D 物件名稱浮動標籤 -->
+  <div id="hover-tooltip" class="hover-tooltip hidden" aria-hidden="true"></div>
+
+  <!-- 沉浸式「直接按玩」即時回饋浮動條（即使在純淨沉浸模式也能即時看到互動反應） -->
+  <div id="immersive-toast" class="immersive-toast hidden" role="status" aria-live="polite">
+    <i id="toast-icon" class="fa-solid fa-wand-magic-sparkles"></i>
+    <div class="toast-body">
+      <strong id="toast-title">物件名稱</strong>
+      <span id="toast-msg">互動回饋</span>
+    </div>
+  </div>
+
+  <!-- 純淨沉浸模式專用退出浮動按鈕 -->
+  <button id="btn-exit-immersive" class="exit-immersive-btn hidden" title="退出純淨沉浸模式">
+    <i class="fa-solid fa-compress"></i>
+    <span>退出沉浸</span>
+  </button>
+
+  <!-- 開場載入畫面 -->
+  <div id="loading-screen" role="status" aria-live="polite">
+    <div class="loader-box">
+      <i class="fa-solid fa-compact-disc fa-spin loader-icon"></i>
+      <h2>Nostalgic</h2>
+      <p>正在佈置 50 件超擬真跨世代藏品・懷舊時光互動屋...</p>
+      <div class="loader-bar">
+        <div class="loader-progress" id="loader-progress"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 頂部導覽列：網頁標題 + 空間控制 -->
+  <header class="top-bar">
+    <div class="brand-area">
+      <div class="brand-badge">
+        <i class="fa-solid fa-tv"></i>
+      </div>
+      <div class="brand-text">
+        <h1 class="site-title">Nostalgic</h1>
+        <p class="site-subtitle">懷舊時光互動屋</p>
+      </div>
+    </div>
+
+    <nav class="control-actions" aria-label="空間控制">
+      <button id="btn-toggle-catalog" class="ctrl-btn active" title="展開/收合 50 件藏品目錄">
+        <i class="fa-solid fa-box-open"></i>
+        <span class="btn-label">藏品目錄</span>
+      </button>
+      <button id="btn-reset-cam" class="ctrl-btn" title="回到四大展區全景">
+        <i class="fa-solid fa-house"></i>
+        <span class="btn-label">全景</span>
+      </button>
+      <button id="btn-immersive" class="ctrl-btn" title="開啟純淨沉浸模式（隱藏面板直接按玩）">
+        <i class="fa-solid fa-expand"></i>
+        <span class="btn-label">沉浸</span>
+      </button>
+      <button id="btn-atmosphere" class="ctrl-btn" title="切換午後夕陽／溫馨夜晚氛圍">
+        <i class="fa-solid fa-sun"></i>
+        <span class="btn-label">氛圍</span>
+      </button>
+      <button id="btn-toggle-music" class="ctrl-btn" title="播放/暫停懷舊配樂">
+        <i class="fa-solid fa-music"></i>
+        <span class="btn-label">音樂</span>
+      </button>
+      <button id="btn-help" class="ctrl-btn" title="直覺互動玩法與操作說明">
+        <i class="fa-solid fa-circle-info"></i>
+        <span class="btn-label">說明</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- 畫面掃描線復古濾鏡 (預設關閉，可在說明視窗內開啟) -->
+  <div id="crt-overlay" class="crt-overlay disabled" aria-hidden="true"></div>
+
+  <!-- 左側可收合「50 件懷舊藏品目錄＋3D 時光機年代控制器」 -->
+  <aside id="catalog-drawer" class="catalog-drawer" aria-label="懷舊藏品目錄">
+    <div class="catalog-header">
+      <div class="progress-badge" title="直接點擊 3D 物件互動即可累積收集進度">
+        <i class="fa-solid fa-trophy"></i>
+        <span>回憶收集 <strong id="progress-count">0 / 50</strong></span>
+      </div>
+      <button id="btn-close-catalog" class="mini-icon-btn" aria-label="收合目錄" title="收合目錄">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- ★ 3D 時光機年代滑桿：拖拉年份讓房間裡的 3D 物件真實出現與消失！★ -->
+    <div class="timeline-box">
+      <div class="timeline-head">
+        <span><i class="fa-solid fa-clock-rotate-left"></i> 時光機：<strong id="timeline-label">全年代 (50件)</strong></span>
+        <button id="btn-reset-year" class="timeline-reset-btn hidden" title="回到全年代顯示 50 件">全開</button>
+      </div>
+      <input
+        id="era-slider"
+        type="range"
+        min="1952"
+        max="2019"
+        value="2019"
+        aria-label="時光機年份滑桿（拖拉控制該年代物件於3D房間出現或消失）"
+      />
+      <div class="timeline-ticks">
+        <span>1955</span>
+        <span>1975</span>
+        <span>1995</span>
+        <span>2018</span>
+      </div>
+    </div>
+
+    <!-- 4–9 年級篩選標籤（點選時 3D 房間內物品同步出現／消失！） -->
+    <div class="grade-filters" role="tablist" aria-label="依年級篩選藏品">
+      <button class="filter-chip chip-all active" data-grade="all">全部 (50)</button>
+      <button class="filter-chip" data-grade="4">4年級</button>
+      <button class="filter-chip" data-grade="5">5年級</button>
+      <button class="filter-chip" data-grade="6">6年級</button>
+      <button class="filter-chip" data-grade="7">7年級</button>
+      <button class="filter-chip" data-grade="8">8年級</button>
+      <button class="filter-chip" data-grade="9">9年級</button>
+    </div>
+
+    <!-- 四大展區快速切換 -->
+    <div class="zone-shortcuts">
+      <button class="zone-btn" data-zone="desk">
+        <i class="fa-solid fa-desktop"></i> 書桌區
+      </button>
+      <button class="zone-btn" data-zone="lounge">
+        <i class="fa-solid fa-gamepad"></i> 茶几區
+      </button>
+      <button class="zone-btn" data-zone="cabinet">
+        <i class="fa-solid fa-bowl-rice"></i> 邊櫃區
+      </button>
+      <button class="zone-btn" data-zone="showcase">
+        <i class="fa-solid fa-layer-group"></i> 展示櫃
+      </button>
+    </div>
+
+    <!-- 動態生成的 50 件藏品列表 -->
+    <div id="catalog-list" class="catalog-list"></div>
+  </aside>
+
+  <!-- 物件互動資訊卡片 -->
+  <section id="inspector-card" class="inspector-card hidden" aria-live="polite">
+    <button id="btn-close-inspector" class="close-btn" aria-label="關閉介紹">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <div class="inspector-tags">
+      <span id="inspector-era" class="era-tag">1990s</span>
+      <span id="inspector-grade" class="grade-tag">4–9 年級</span>
+    </div>
+    <div class="inspector-header">
+      <h2 id="inspector-title">物件名稱</h2>
+      <p id="inspector-origin" class="inspector-origin">
+        <i class="fa-solid fa-landmark"></i> <span>年代出處考究</span>
+      </p>
+    </div>
+
+    <div class="inspector-body-scroll">
+      <p id="inspector-desc" class="inspector-desc">物件介紹內容</p>
+
+      <!-- ★ 博物館級深度考究・時代故事欄 ★ -->
+      <div class="inspector-trivia-box">
+        <div class="trivia-title">
+          <i class="fa-solid fa-book-open"></i> 深度考究・時代故事
+        </div>
+        <p id="inspector-trivia" class="inspector-trivia">時代考究內容</p>
+      </div>
+
+      <p class="direct-hint">
+        <i class="fa-solid fa-gamepad"></i>
+        <span id="inspector-howto">直接點擊 3D 物品本體或按空白鍵就能連續玩！</span>
+      </p>
+    </div>
+
+    <!-- 即時互動結果回饋條 -->
+    <div id="inspector-feedback" class="inspector-feedback hidden">
+      <i class="fa-solid fa-wand-magic-sparkles"></i>
+      <span id="feedback-text"></span>
+    </div>
+
+    <div class="inspector-actions">
+      <button id="btn-interact-item" class="interact-btn">
+        <i class="fa-solid fa-hand-pointer"></i>
+        <span id="interact-btn-text">再玩一次</span>
+      </button>
+      <div class="nav-tour-row">
+        <button id="btn-prev-item" class="tour-btn" title="上一件藏品">
+          <i class="fa-solid fa-chevron-left"></i> 上一件
+        </button>
+        <button id="btn-next-item" class="tour-btn" title="下一件藏品">
+          下一件 <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 操作說明與進階視覺設定彈窗 -->
+  <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-content">
+      <button id="btn-close-help" class="close-btn" aria-label="關閉說明">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <h2 id="help-modal-title">
+        <i class="fa-solid fa-clock-rotate-left"></i> Nostalgic 沉浸玩法指南
+      </h2>
+      <ul class="help-list">
+        <li>
+          <i class="fa-solid fa-hand-pointer"></i>
+          <div>
+            <strong>直接點物品就開玩：</strong>免點按鈕！直接點擊 3D 空間中的大同電鍋、真空管收音機、熱水瓶、木陀螺、卡帶或戳戳樂，就會立刻動作發聲，再點可連續操作！
+          </div>
+        </li>
+        <li>
+          <i class="fa-solid fa-expand"></i>
+          <div>
+            <strong>純淨沉浸模式＋鍵盤漫遊：</strong>點頂部「沉浸」可隱藏所有介面全螢幕遊玩；桌機支援 <strong>W/A/S/D</strong> 在房間漫遊、<strong>空白鍵</strong>互動當前物品，還可切換「午後夕陽／夜晚檯燈」氛圍！
+          </div>
+        </li>
+        <li>
+          <i class="fa-solid fa-gamepad"></i>
+          <div>
+            <strong>真可玩掌機與全真電腦：</strong>聚焦 <strong>Game Boy</strong> 可點 3D 十字鍵／A／B 或用鍵盤方向鍵＋空白鍵真玩俄羅斯方塊；<strong>Nokia 3310</strong> 可真玩貪食蛇；<strong>PC 鍵盤</strong>可真實打字進 MSN 7.5 聊天室！
+          </div>
+        </li>
+        <li>
+          <i class="fa-solid fa-box-open"></i>
+          <div>
+            <strong>橫跨 4–9 年級 50 件深度考究藏品：</strong>書桌區、茶几區、邊櫃區與四層展示櫃共 50 件臺灣經典老物，每件皆附「深度考究・時代故事」，並可用左側「時光機滑桿」看各年代物件真實出現或消失！
+          </div>
+        </li>
+        <li>
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <div>
+            <strong>左下角吉祥物：</strong>滑鼠懸停會霓虹彩色發光抖動，按住即可自由拖曳到任何地方！
+          </div>
+        </li>
+      </ul>
+      <div class="modal-quick-toggles">
+        <button id="btn-toggle-lamp" class="tour-btn active">
+          <i class="fa-solid fa-lightbulb"></i> 房間檯燈開關
+        </button>
+        <button id="btn-toggle-crt" class="tour-btn">
+          <i class="fa-solid fa-sliders"></i> 復古掃描線濾鏡
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 頁面下方：FB 粉絲專頁 ICON (在版權上方) + 版權宣告 -->
+  <footer class="site-footer">
+    <a
+      href="https://www.facebook.com/happyliyuchilltiger/"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="fb-link"
+      aria-label="快樂鯉魚秋老虎 Facebook 粉絲專頁"
+    >
+      <i class="fa-brands fa-facebook"></i>
+      <span>快樂鯉魚秋老虎</span>
+    </a>
+    <p class="copyright">Copyright &copy; Liyuchiutiger Gongminshen</p>
+  </footer>
+
+  <!-- 左下角可自由移動吉祥物：懸停霓虹彩色發光抖動 -->
+  <div
+    id="mascot-widget"
+    class="mascot-widget"
+    title="拖曳我到任何地方！點擊看看懷舊金句"
+    role="button"
+    tabindex="0"
+    aria-label="可拖曳吉祥物 LiyuChillGuy"
+  >
+    <div id="mascot-bubble" class="mascot-bubble hidden"></div>
+    <img src="image/LiyuChillGuy.svg" alt="LiyuChillGuy 吉祥物" draggable="false" />
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
